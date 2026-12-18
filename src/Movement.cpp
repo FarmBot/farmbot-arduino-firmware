@@ -1379,6 +1379,15 @@ int Movement::calibrateAxis(int axis)
     return error;
   }
 
+  // Only a real encoder can be used for the position and the measured length.
+  // On the Express the "encoder" only mirrors the step count (scaled by the
+  // encoder scaling setting), and a disabled encoder is not updated at all.
+#if defined(FARMDUINO_EXP_V20) || defined(FARMDUINO_EXP_V22)
+  bool useEncoder = false;
+#else
+  bool useEncoder = *encoderEnabled;
+#endif
+
   // Preliminary checks before moving. The bot cannot be at the end stops already.
 
   if (calibAxis->endStopMin() || calibAxis->endStopMax())
@@ -1405,7 +1414,10 @@ int Movement::calibrateAxis(int axis)
   calibAxis->enableMotor();
   calibAxis->setDirectionAway();
 
-  calibAxis->setCurrentPosition(calibEncoder->currentPosition());
+  if (useEncoder)
+  {
+    calibAxis->setCurrentPosition(calibEncoder->currentPosition());
+  }
 
   stepsCount = 0;
   *missedSteps = 0;
@@ -1687,7 +1699,10 @@ int Movement::calibrateAxis(int axis)
   motorConsMissedSteps[2] = 0;
 
   calibAxis->setDirectionHome();
-  calibAxis->setCurrentPosition(calibEncoder->currentPosition());
+  if (useEncoder)
+  {
+    calibAxis->setCurrentPosition(calibEncoder->currentPosition());
+  }
 
 
   long encoderStartPoint = calibEncoder->currentPosition();
@@ -1872,7 +1887,7 @@ int Movement::calibrateAxis(int axis)
 
   // if the encoder is enabled, use the encoder data instead of the step count
 
-  if (encoderEnabled)
+  if (useEncoder)
   {
     stepsCount = abs(encoderEndPoint - encoderStartPoint);
   }
@@ -1899,16 +1914,24 @@ int Movement::calibrateAxis(int axis)
   storeEndStops();
   reportEndStops();
 
+  // After a failed or aborted calibration the axis did not get back home,
+  // so keep the position it actually reached instead of the measured length
+  long finalPosition = stepsCount;
+  if (error != 0)
+  {
+    finalPosition = calibAxis->currentPosition();
+  }
+
   switch (axis)
   {
   case 0:
-    CurrentState::getInstance()->setX(stepsCount);
+    CurrentState::getInstance()->setX(finalPosition);
     break;
   case 1:
-    CurrentState::getInstance()->setY(stepsCount);
+    CurrentState::getInstance()->setY(finalPosition);
     break;
   case 2:
-    CurrentState::getInstance()->setZ(stepsCount);
+    CurrentState::getInstance()->setZ(finalPosition);
     break;
   }
 
