@@ -235,14 +235,15 @@ void checkSerialInputs()
     incomingChar = Serial.read();
 
     // Filter out emergency stop.
-    if (!(incomingChar == 69 || incomingChar == 101))
-    {
-      incomingCommandArray[incomingCommandPointer] = incomingChar;
-      incomingCommandPointer++;
-    }
-    else
+    if (incomingChar == 69 || incomingChar == 101)
     {
       CurrentState::getInstance()->setEmergencyStop();
+    }
+    else if (incomingChar != '\r')
+    {
+      // Lines end in "\r\n": keep the '\r' out of the command (and its echo)
+      incomingCommandArray[incomingCommandPointer] = incomingChar;
+      incomingCommandPointer++;
     }
 
     // If the string is getting to long, cap it off with a new line and let it process anyway
